@@ -28,6 +28,15 @@
     .watch:active{transform:scale(.97)}
     .empty{color:var(--muted);text-align:center;padding:32px 12px;background:var(--panel);border-radius:14px}
     footer{margin-top:22px;color:var(--muted);font-size:12px;text-align:center}
+    .next-card{display:none;margin:0 0 16px;padding:16px;background:linear-gradient(135deg,#38212e,#1b2b42);border:1px solid #6b3946;border-radius:16px}
+    .next-card.visible{display:block}
+    .next-label{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#ff9da3}
+    .next-title{font-size:18px;font-weight:750;margin:5px 0 12px}
+    .next-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .next-watch{display:inline-block;color:white;background:var(--accent);border-radius:10px;text-decoration:none;padding:11px 14px;font-size:14px;font-weight:750}
+    .reset-progress{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;padding:8px 0;cursor:pointer}
+    .episode.next-up{border-color:#e34b55}
+    .episode.next-up .number{background:#63313d;color:#fff}
     @media(min-width:600px){main{padding-top:46px}.episode{padding:14px 16px}.title{font-size:15px}}
     @media(prefers-reduced-motion:no-preference){.episode{transition:border-color .15s}.episode:hover{border-color:#435571}}
   </style>
@@ -39,6 +48,7 @@
     <h1>Manga-Canon Folgen</h1>
     <p class="intro">Die erfassten Manga-Canon-Episoden – direkt bei Crunchyroll ansehen.</p>
   </header>
+  <section id="nextEpisode" class="next-card" aria-live="polite"></section>
   <div class="tools"><input id="search" type="search" placeholder="Folge oder Titel suchen …" autocomplete="off" aria-label="Episoden durchsuchen"></div>
   <div class="meta"><span id="count" aria-live="polite"></span><span>Deutsch · Crunchyroll</span></div>
   <section id="list" aria-label="Episodenliste"></section>
@@ -49,16 +59,60 @@ const episodes = [{"number":1,"title":"Die tödliche Perlenkette","url":"https:/
 const list = document.getElementById('list');
 const search = document.getElementById('search');
 const count = document.getElementById('count');
+const nextEpisode = document.getElementById('nextEpisode');
+const progressKey = 'conan-canon-last-opened';
+
+function getNextEpisode(){
+  let lastNumber = null;
+  try { lastNumber = Number(localStorage.getItem(progressKey)); } catch (_) {}
+  if (!lastNumber) return null;
+  const lastIndex = episodes.findIndex(e => e.number === lastNumber);
+  return lastIndex >= 0 ? (episodes[lastIndex + 1] || null) : null;
+}
+
+function renderNextEpisode(){
+  const next = getNextEpisode();
+  if (!next) {
+    nextEpisode.classList.remove('visible');
+    nextEpisode.innerHTML = '';
+    return;
+  }
+  nextEpisode.classList.add('visible');
+  nextEpisode.innerHTML =
+    '<div class="next-label">Deine nächste Canon-Folge</div>' +
+    '<div class="next-title"></div>' +
+    '<div class="next-actions"><a class="next-watch" target="_blank" rel="noopener">▶ Folge ansehen</a>' +
+    '<button class="reset-progress" type="button">Fortschritt zurücksetzen</button></div>';
+  nextEpisode.querySelector('.next-title').textContent = 'Folge ' + next.number + ' – ' + next.title;
+  nextEpisode.querySelector('.next-watch').href = next.url;
+  nextEpisode.querySelector('.next-watch').addEventListener('click', () => {
+    try { localStorage.setItem(progressKey, String(next.number)); } catch (_) {}
+  });
+  nextEpisode.querySelector('.reset-progress').addEventListener('click', () => {
+    try { localStorage.removeItem(progressKey); } catch (_) {}
+    renderNextEpisode();
+    render();
+  });
+}
+
 function render(){
   const q = search.value.trim().toLocaleLowerCase('de');
   const filtered = episodes.filter(e => String(e.number).includes(q) || e.title.toLocaleLowerCase('de').includes(q));
+  const next = getNextEpisode();
   count.textContent = filtered.length + ' von ' + episodes.length + ' Folgen';
   if(!filtered.length){list.innerHTML='<div class="empty">Keine passende Folge gefunden.</div>';return;}
-  list.innerHTML=filtered.map(e=>'<article class="episode"><div class="number">'+e.number+'</div><div class="details"><div class="title"></div></div><a class="watch" target="_blank" rel="noopener" href="'+e.url+'">▶ Ansehen</a></article>').join('');
+  list.innerHTML=filtered.map(e=>'<article class="episode'+(next && e.number === next.number ? ' next-up' : '')+'"><div class="number">'+e.number+'</div><div class="details"><div class="title"></div></div><a class="watch" target="_blank" rel="noopener" href="'+e.url+'">▶ Ansehen</a></article>').join('');
   const titles=list.querySelectorAll('.title');
   filtered.forEach((e,i)=>titles[i].textContent=e.title);
+  list.querySelectorAll('.watch').forEach((link,i)=>{
+    link.addEventListener('click', () => {
+      try { localStorage.setItem(progressKey, String(filtered[i].number)); } catch (_) {}
+      renderNextEpisode();
+    });
+  });
 }
 search.addEventListener('input',render);
+renderNextEpisode();
 render();
 </script>
 </body>
