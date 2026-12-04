@@ -87,6 +87,8 @@ function renderNextEpisode(){
   nextEpisode.querySelector('.next-watch').href = next.url;
   nextEpisode.querySelector('.next-watch').addEventListener('click', () => {
     try { localStorage.setItem(progressKey, String(next.number)); } catch (_) {}
+    renderNextEpisode();
+    render();
   });
   nextEpisode.querySelector('.reset-progress').addEventListener('click', () => {
     try { localStorage.removeItem(progressKey); } catch (_) {}
